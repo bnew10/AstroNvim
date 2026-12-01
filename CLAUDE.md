@@ -30,7 +30,7 @@ This is an AstroNvim v6 user configuration. It is used across a mixed fleet — 
 - `lua/plugins/config/` — extracted config modules (currently `jdtls_config.lua` for Java LSP)
 - `lua/lsp/` — native `vim.lsp.Config` tables loaded by Neovim's built-in LSP framework (not lspconfig). Files here are named after the LSP server
 - `ftplugin/` — filetype-specific settings (e.g., `sql.lua` sets `formatprg`)
-- `tests/` — standalone `nvim -l tests/<name>.lua` scripts (no framework). `jdtls_probes_test.lua` `load()`s the real helper chunk out of `jdtls_config.lua` rather than copying it, so it cannot drift from the code it tests
+- `tests/` — standalone `nvim -l tests/<name>.lua` scripts (no framework). `jdtls_probes_test.lua` `load()`s the real helper chunk out of `jdtls_config.lua` rather than copying it, so it cannot drift from the code it tests. `rex_open_test.lua` loads the real `lua/polish.lua` and checks the `vim.ui.open` wrap the same way.
 
 ### JDTLS (Java)
 
@@ -53,6 +53,15 @@ Java LSP is handled entirely by nvim-jdtls, not mason-lspconfig. The active conf
 - **`<C-\>` runs `wincmd p`.** v3 removed `move_cursor_previous`.
 - **The Rex half lives in machine-config**, not here. Rex has to pass `ctrl` and `alt` + `hjkl` through to Neovim, and those bindings are in `dotfiles/dot_config/rex/keys.lua` there. `:checkhealth smart-splits` makes one real round trip to Rex and reports why it failed.
 
+### Opening links through Rex
+
+`lua/polish.lua` wraps `vim.ui.open` so that `gx`, `:Open`, neo-tree's `O`, and snacks gitbrowse run `rex open`. The wrap installs only when `REX_BLOCK` is set and `vim.fn.has "linux" == 1`. A Linux box in Rex has no desktop, and `rex open` opens the link on the computer that runs the Rex app. macOS keeps its own `open`.
+
+- **The condition reads `REX_BLOCK`, not `$BROWSER`.** machine-config exports `BROWSER='rex open'` under the same condition, but only from an interactive zsh, and Neovim never reads `BROWSER`. Rex sets `REX_BLOCK` in every terminal it starts.
+- **The `cmd` table is built per call.** `vim.ui.open` appends the path to `opt.cmd` in place, so a shared table grows by one argument per call.
+- **Files go through `rex open` too.** It copies the file to the Rex app's computer and opens it there. `gx` kills its opener after 1 second, so a large copy can fail with `command timeout (124)`.
+- **A caller's own `opt.cmd` wins.** `tests/rex_open_test.lua` checks the condition, the arguments, and the caller's override.
+
 ### Picker
 
 Snacks.nvim is the picker (not Telescope). LSP navigation (references, definitions, implementations, declarations) uses `snacks.picker.lsp_*` with ivy layout. File/grep pickers include `--hidden` and `--no-ignore-vcs` flags by default.
@@ -64,4 +73,4 @@ Snacks.nvim is the picker (not Telescope). LSP navigation (references, definitio
 ### Notable custom modules
 
 - `lua/strike.lua` — visual selection strikethrough toggle (currently disabled in init.lua, mapped to `gs` in visual mode in astrocore)
-- `lua/polish.lua` — sets up global helpers: `_G.inspect()` and `_G.log()` (both delegate to snacks.debug), `_G.popts()` for reading plugin opts
+- `lua/polish.lua` — sets up global helpers: `_G.inspect()` and `_G.log()` (both delegate to snacks.debug), `_G.popts()` for reading plugin opts, and wraps `vim.ui.open` for Rex (see Opening links through Rex)
