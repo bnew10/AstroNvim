@@ -30,7 +30,7 @@ This is an AstroNvim v6 user configuration. It is used across a mixed fleet — 
 - `lua/plugins/config/` — extracted config modules (currently `jdtls_config.lua` for Java LSP)
 - `lua/lsp/` — native `vim.lsp.Config` tables loaded by Neovim's built-in LSP framework (not lspconfig). Files here are named after the LSP server
 - `ftplugin/` — filetype-specific settings (e.g., `sql.lua` sets `formatprg`)
-- `tests/` — standalone `nvim -l tests/<name>.lua` scripts (no framework). `jdtls_probes_test.lua` `load()`s the real helper chunk out of `jdtls_config.lua` rather than copying it, so it cannot drift from the code it tests. `rex_open_test.lua` loads the real `lua/polish.lua` and checks the `vim.ui.open` wrap the same way.
+- `tests/` — standalone `nvim -l tests/<name>.lua` scripts (no framework). `jdtls_probes_test.lua` `load()`s the real helper chunk out of `jdtls_config.lua` rather than copying it, so it cannot drift from the code it tests. `rex_open_test.lua` loads the real `lua/polish.lua` and checks its `$BROWSER` wrap of `vim.ui.open` the same way, with `BROWSER` stubbed and fake `rex`/`rex-open` first on PATH.
 
 ### JDTLS (Java)
 
@@ -55,11 +55,12 @@ Java LSP is handled entirely by nvim-jdtls, not mason-lspconfig. The active conf
 
 ### Opening links through Rex
 
-`lua/polish.lua` wraps `vim.ui.open` so that `gx`, `:Open`, neo-tree's `O`, and snacks gitbrowse run `rex open`. The wrap installs only when `REX_BLOCK` is set and `vim.fn.has "linux" == 1`. A Linux box in Rex has no desktop, and `rex open` opens the link on the computer that runs the Rex app. macOS keeps its own `open`.
+`lua/polish.lua` wraps `vim.ui.open` so that `gx`, `:Open`, neo-tree's `O`, and snacks gitbrowse run `$BROWSER`. Neovim's `vim.ui.open` never reads `BROWSER` on its own. The wrap installs when `$BROWSER` is set and holds a word, and its `cmd` is `$BROWSER` split on whitespace. A colon-separated list or a `%s` placeholder is not parsed (the `ponytail:` comment there).
 
-- **The condition reads `REX_BLOCK`, not `$BROWSER`.** machine-config exports `BROWSER='rex open'` under the same condition, but only from an interactive zsh, and Neovim never reads `BROWSER`. Rex sets `REX_BLOCK` in every terminal it starts.
+- **Rex sets `BROWSER`, so Rex decides where the wrap applies.** Since Rex Server & CLI preview.27, a new terminal on a Linux Rex server gets `BROWSER=rex-open` unless `BROWSER` is already set. `rex-open` is `rex open` under another name: it opens the link on the computer that runs the Rex app, and the Linux box itself has no desktop and no `xdg-open`. macOS servers do not set it, so macOS keeps its own `open`. `REX_BROWSER=off` in the server's environment turns it off. machine-config does not export `BROWSER`.
+- **Older terminals have no Rex-set `BROWSER`.** A terminal on a server older than preview.27, or opened before the server restarted onto it, has none, and the wrap stays off in a Neovim started there. A `BROWSER='rex open'` such a pane still carries works too.
 - **The `cmd` table is built per call.** `vim.ui.open` appends the path to `opt.cmd` in place, so a shared table grows by one argument per call.
-- **Files go through `rex open` too.** It copies the file to the Rex app's computer and opens it there. `gx` kills its opener after 1 second, so a large copy can fail with `command timeout (124)`.
+- **Files go through `rex-open` too.** It copies the file to the Rex app's computer and opens it there. `gx` kills its opener after 1 second, so a large copy can fail with `command timeout (124)`.
 - **A caller's own `opt.cmd` wins.** `tests/rex_open_test.lua` checks the condition, the arguments, and the caller's override.
 
 ### Picker
@@ -73,4 +74,4 @@ Snacks.nvim is the picker (not Telescope). LSP navigation (references, definitio
 ### Notable custom modules
 
 - `lua/strike.lua` — visual selection strikethrough toggle (currently disabled in init.lua, mapped to `gs` in visual mode in astrocore)
-- `lua/polish.lua` — sets up global helpers: `_G.inspect()` and `_G.log()` (both delegate to snacks.debug), `_G.popts()` for reading plugin opts, and wraps `vim.ui.open` for Rex (see Opening links through Rex)
+- `lua/polish.lua` — sets up global helpers: `_G.inspect()` and `_G.log()` (both delegate to snacks.debug), `_G.popts()` for reading plugin opts, and wraps `vim.ui.open` to run `$BROWSER` when it is set (see Opening links through Rex)
