@@ -28,6 +28,7 @@ This is an AstroNvim v6 user configuration. It is used across a mixed fleet — 
 ### Key directories
 
 - `lua/plugins/config/` — extracted config modules (currently `jdtls_config.lua` for Java LSP)
+- `lua/mason_overrides/` — a `lua:` Mason registry that `lua/plugins/mason.lua` puts *in front of* mason-org/mason-registry (AstroNvim's opts function has already appended the GitHub one, so a plain `registries` table would land behind it and lose). One module per package whose upstream recipe is broken; each pins its package, so delete an entry once upstream is fixed
 - `lua/lsp/` — native `vim.lsp.Config` tables loaded by Neovim's built-in LSP framework (not lspconfig). Files here are named after the LSP server
 - `ftplugin/` — filetype-specific settings (e.g., `sql.lua` sets `formatprg`)
 - `tests/` — standalone `nvim -l tests/<name>.lua` scripts (no framework). `jdtls_probes_test.lua` `load()`s the real helper chunk out of `jdtls_config.lua` rather than copying it, so it cannot drift from the code it tests. `rex_open_test.lua` loads the real `lua/polish.lua` and checks its `$BROWSER` wrap of `vim.ui.open` the same way, with `BROWSER` stubbed and fake `rex`/`rex-open` first on PATH.
@@ -35,6 +36,8 @@ This is an AstroNvim v6 user configuration. It is used across a mixed fleet — 
 ### JDTLS (Java)
 
 Java LSP is handled entirely by nvim-jdtls, not mason-lspconfig. The active config is `lua/plugins/config/jdtls_config.lua` which uses a `~/.local/bin/jdtls` wrapper script for the cmd (absolute path, because Mason prepends its own `bin/` to PATH inside Neovim). `ftplugin/off-java.lua` is an older inline version (not loaded). JDTLS formatting is disabled; jdtls is excluded from mason-lspconfig's automatic_enable.
+
+Mason's jdtls comes from `lua/mason_overrides/jdtls.lua`, not upstream. Upstream's recipe downloads a `download.eclipse.org/jdtls/snapshots/` tarball with a hardcoded build stamp, and Eclipse prunes old snapshots, so `:MasonInstall jdtls` failed with `wget failed with exit code 8`, which was a 404. The override fetches the same version from `milestones/<version>/`, which is never pruned. It pins jdtls at v1.64.0, so remove it once mason-org/mason-registry#18482 (or an equivalent fix) merges.
 
 `settings.java.configuration.runtimes` is **probed at FileType-java time, never hardcoded** — the same config runs on arm64/x86_64 macOS and on Linux, and brew's `openjdk@8` pins `depends_on arch: :x86_64` on macOS, so on Apple Silicon it *errors* rather than merely lacking a bottle (Java 8 comes from the `zulu@8` cask, a manual step outside converge because its `.pkg` needs sudo). Each entry is included only if found:
 
